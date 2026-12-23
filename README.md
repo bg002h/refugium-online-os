@@ -1,5 +1,18 @@
 # Refugium Online OS
 
+> [!CAUTION]
+> **Do not use this system image. You can lose bitcoin and privacy.**
+>
+> This is an unfinished engineering preview of a system that runs Bitcoin nodes. It has not been audited, it has known, unfixed defects and more that nobody has
+> found yet, and its images are not signed. Do not trust it to hide your traffic or to show you a true balance. There is no support and
+> no promise that anything works.
+>
+> - Never enter a real seed phrase, private key or passphrase.
+> - Never use it with a wallet that holds real bitcoin.
+> - Test coins on signet only.
+>
+> The source is public so that it can be read, not so that it can be used.
+
 Run an unpruned Bitcoin Core mainnet archive, a pruned Blockstream Satellite mainnet receiver and a separate public signet test node. The signet console can compare a local block with Blockstream and submit an already signed signet transaction. The image boots with **all outbound traffic blocked**. A local operator can enable Tor or cut off an active session. The separate offline signing project is named **refugium-offline-os**.
 
 ## Run the VM
