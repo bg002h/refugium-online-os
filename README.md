@@ -99,3 +99,7 @@ tests/isolated-network .work/refugium-online-os.img .work/network-test
 ```
 
 The [desktop acceptance record](evidence/desktop.md) covers the launchers, clipboard, local explorer services and firewall. The [three-node acceptance record](evidence/satellite.md) includes the sealed receiver test and its replay instructions. The [signet acceptance record](evidence/acceptance.md) covers the earlier signet checkpoint. The [plan](design/plan.md) gives the review order. Large boot images, operator state and captures are local artifacts outside Git. This is a VM engineering preview for independent review. Bare hardware, Secure Boot signing and a distribution update mechanism are outside this checkpoint.
+
+## Licence
+
+At your option, the [MIT License](LICENSE) or the [Unlicense](UNLICENSE): SPDX `MIT OR Unlicense`. This covers this repository's own code and text. It does not cover other people's work: the Buuf icons ([their terms](THIRD-PARTY-LICENSES.md)), the Blockstream mark, the programs that a patch here is for, and every package that goes into an image keep their own licences and rights.
