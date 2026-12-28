@@ -13,6 +13,13 @@
 >
 > The source is public so that it can be read, not so that it can be used.
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Every version published so far is an early build, including
+> those that GitHub or this page calls a release. Backward compatibility is not
+> guaranteed: a later build may change commands, file formats and card formats,
+> and may not read what an earlier one made. Nor is it guaranteed that the
+> software and its downloads stay available.
+
 Run an unpruned Bitcoin Core mainnet archive, a pruned Blockstream Satellite mainnet receiver and a separate public signet test node. The signet console can compare a local block with Blockstream and submit an already signed signet transaction. The image boots with **all outbound traffic blocked**. A local operator can enable Tor or cut off an active session. The separate offline signing project is named **refugium-offline-os**.
 
 ## Run the VM
