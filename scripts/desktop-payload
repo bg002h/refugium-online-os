@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# Build the read-only desktop partition from the locked inputs and explicitly supplied fixtures.
+# Build the read-only desktop partition from the locked inputs. Only a test build carries public keys.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 inputs=$(realpath "${1:?pass the desktop input directory}")
 wallet=$(realpath "${2:?pass a Noble-compatible mr-gui executable}")
-keys=$(realpath "${3:?pass the test pubkeys file}")
-output=$(realpath -m "${4:?pass a new payload path}")
+output=$(realpath -m "${3:?pass a new payload path}")
+keys=
+if [[ $# -gt 3 ]]; then
+    [[ $# -eq 5 && $4 == --test-keys ]] || {
+        echo 'Usage: desktop-payload INPUTS MR-GUI OUTPUT [--test-keys FILE]' >&2; exit 2; }
+    keys=$(realpath -e "$5")
+fi
 [[ ! -e $output && ! -L $output ]] || { echo 'Choose a new payload path.' >&2; exit 2; }
 mkdir -p "$(dirname "$output")"
 work=$(mktemp -d "$(dirname "$output")/payload.XXXXXXXX")
@@ -48,19 +53,22 @@ for key,value in {'MINING_DASHBOARD':'false','ACCELERATOR_BUTTON':'false','HISTO
 p.write_text(s)
 PY
 install -m0755 "$wallet" "$apps/bin/mr-gui"
-install -m0644 "$keys" "$apps/pubkeys"
 cp -r "$repo/image/desktop/session/." "$apps/"
+if [[ -n $keys ]]; then install -m0644 "$keys" "$apps/pubkeys"; else rm "$apps/pubkeys.desktop"; fi
 # Render the launchers at their final guest pixel size so tint2 can draw them 1:1.
 icon_size=$(awk '$1 == "launcher_icon_size" {print $3}' "$apps/tint2rc")
-# The public-key editor uses a native Yaru icon. Both Buuf dock icons are
+# A test build's public-key editor uses a native Yaru icon. Both Buuf dock icons are
 # pinned desktop inputs and also supply the corresponding XTerm window icons.
-yaru="$work/yaru"
-icons=./usr/share/icons/Yaru/32x32@2x/apps
-mkdir -p "$yaru" "$r/usr/share/doc/yaru-theme-icon" "$r/usr/share/doc/buuf-icons-for-plasma"
-ar p "$inputs/yaru-theme-icon_24.04.2-0ubuntu1_all.deb" data.tar.zst | zstd -dc | \
-    tar -xC "$yaru" "$icons/accessories-text-editor.png" ./usr/share/doc/yaru-theme-icon/copyright
-install -m0644 "$yaru/usr/share/doc/yaru-theme-icon/copyright" "$r/usr/share/doc/yaru-theme-icon/"
-install -m0644 "$yaru/$icons/accessories-text-editor.png" "$apps/icons/pubkeys.png"
+mkdir -p "$r/usr/share/doc/buuf-icons-for-plasma"
+if [[ -n $keys ]]; then
+    yaru="$work/yaru"
+    icons=./usr/share/icons/Yaru/32x32@2x/apps
+    mkdir -p "$yaru" "$r/usr/share/doc/yaru-theme-icon"
+    ar p "$inputs/yaru-theme-icon_24.04.2-0ubuntu1_all.deb" data.tar.zst | zstd -dc | \
+        tar -xC "$yaru" "$icons/accessories-text-editor.png" ./usr/share/doc/yaru-theme-icon/copyright
+    install -m0644 "$yaru/usr/share/doc/yaru-theme-icon/copyright" "$r/usr/share/doc/yaru-theme-icon/"
+    install -m0644 "$yaru/$icons/accessories-text-editor.png" "$apps/icons/pubkeys.png"
+fi
 install -m0644 "$repo/image/desktop/buuf-credits.txt" "$r/usr/share/doc/buuf-icons-for-plasma/copyright"
 install -m0644 "$inputs/buuf/utilities-system-monitor.png" "$apps/icons/status.png"
 install -m0644 "$inputs/buuf/utilities-terminal.png" "$apps/icons/refugium-terminal.png"

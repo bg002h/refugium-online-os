@@ -2,7 +2,7 @@
 import re
 import subprocess
 
-from settings import BITCOIN, FILTER, INDEXER, LOCAL_WEB, MEMPOOL, OPERATOR, RADIO, RELAY, TOR, WEB
+from settings import BITCOIN, BROWSER, FILTER, INDEXER, LOCAL_WEB, MEMPOOL, OPERATOR, RADIO, RELAY, TOR, WEB
 from pathlib import Path
 
 # The QEMU NAT gateway is on-link. Only Tor relay IP traffic uses the default route.
@@ -42,7 +42,7 @@ def rules(interface, online):
             oifname "lo" ip daddr 127.0.0.1 meta skuid {FILTER} tcp dport 9051 accept'''
     desktop = ''
     if Path('/etc/refugium-online/desktop').exists():
-        desktop = f'''oifname "lo" ip daddr 127.0.0.1 meta skuid {{ 0, {OPERATOR} }} tcp dport {{ 8080, 8081 }} accept
+        desktop = f'''oifname "lo" ip daddr 127.0.0.1 meta skuid {{ 0, {OPERATOR}, {BROWSER} }} tcp dport {{ 8080, 8081 }} accept
             oifname "lo" ip daddr 127.0.0.1 meta skuid {OPERATOR} tcp dport 38332 accept
             oifname "lo" ip daddr 127.0.0.1 meta skuid {{ {INDEXER}, {MEMPOOL} }} tcp dport 8332 accept
             oifname "lo" ip daddr 127.0.0.1 meta skuid {{ 0, {LOCAL_WEB}, {MEMPOOL} }} tcp dport 3000 accept

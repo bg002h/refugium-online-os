@@ -12,10 +12,15 @@ import subprocess
 import sys
 import time
 
+import browser
 from desktop_services import Explorers, indexed_tip
 from satellite_roles import Mainnet
 import firewall
 from settings import APP, ARCHIVE, BITCOIN, CLI, CONTROL, FILTER, OPERATOR, PEERS, TOR, WEB
+
+
+# image/desktop-disk writes a line here for each disk that it passed over.
+DISK_NOTES = Path('/run/desktop-disk')
 
 
 def run(*args, **options):
@@ -55,6 +60,7 @@ class Appliance:
         self.node = self.tor = self.broker = None
         self.workers = set()
         self.consoles = []
+        self.browsers = []
         self.stopping = False
         self.cutoff_error = None
         self.tor_data = None
@@ -244,6 +250,8 @@ class Appliance:
                 status['disk_free_bytes'][name] = shutil.disk_usage(mount).free
         if self.explorers:
             status['index_height'] = await asyncio.to_thread(indexed_tip)
+            if DISK_NOTES.exists():
+                status['disk_notes'] = DISK_NOTES.read_text().splitlines()
         return status
 
     async def explorer(self, msg):
@@ -278,6 +286,11 @@ class Appliance:
                 result = await self.status()
             elif op in ('compare','preview','broadcast'):
                 result = await self.explorer(msg)
+            elif op == 'browse':
+                if not self.explorers:
+                    raise ValueError('This build has no desktop')
+                self.browsers.append(browser.start(msg['page']))
+                result = {'page': msg['page']}
             elif op == 'poweroff':
                 self.lock()
                 self.stopping = True
@@ -317,6 +330,7 @@ class Appliance:
             await asyncio.sleep(.5)
             if self.explorers:
                 self.explorers.poll()
+                self.browsers = browser.tidy(self.browsers)
             if self.mode == 'tor':
                 carrier = Path('/sys/class/net', self.interface, 'carrier').read_text().strip()
                 if carrier != '1' or not self.has_core() or any(p.poll() is not None for p in (self.tor,self.broker)):

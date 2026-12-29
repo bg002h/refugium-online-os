@@ -1,0 +1,37 @@
+#!/bin/sh
+# Print the device that holds this image's desktop filesystem. The build recorded its SHA-256
+# and size. A disk that only carries the same label is reported and left alone.
+set -eu
+read -r digest bytes < "${1:-/etc/refugium-online/desktop}"
+screen=${2:-/dev/tty0}
+notes=${3:-/run/desktop-disk}
+
+say() {
+    # The console may be the serial port. Show the line in the machine's own window too.
+    echo "$1" >&2
+    if [ -w "$screen" ]; then { echo "$1" >> "$screen"; } 2>/dev/null || :; fi
+}
+
+say 'Checking the desktop disk. This can take a few minutes.'
+others=' '
+tries=0
+while :; do
+    for device in $(blkid -t LABEL=RO_DESKTOP -o device); do
+        case "$others" in *" $device "*) continue ;; esac
+        found=$(head -c "$bytes" "$device" | sha256sum)
+        if [ "${found%% *}" = "$digest" ]; then
+            echo "$device"
+            exit 0
+        fi
+        note="$device is named RO_DESKTOP but is not this image's disk. It is not used."
+        say "$note"
+        { echo "$note" >> "$notes"; } 2>/dev/null || :
+        others="$others$device "
+    done
+    tries=$((tries+1))
+    if [ "$tries" -ge 50 ]; then
+        say "This image's desktop disk was not found. The system does not start."
+        exit 1
+    fi
+    sleep .1
+done

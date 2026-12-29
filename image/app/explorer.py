@@ -1,4 +1,5 @@
 """Three fixed Esplora operations, with TLS verified end to end through Tor."""
+from decimal import Decimal
 import http.client
 import json
 import re
@@ -13,6 +14,8 @@ HOST = EXPLORER_HOST
 BASE = '/signet/api'
 MAX_HEX = 800_000
 HASH = re.compile(r'[0-9a-f]{64}')
+# One reply line on the control socket is limited, and nobody reads further.
+MAX_OUTPUTS = 100
 
 
 class Blockstream(http.client.HTTPSConnection):
@@ -74,7 +77,7 @@ def compare():
                 local_hash=local_hash, explorer_hash=remote_hash)
 
 
-def preview(raw):
+def check(raw):
     if not isinstance(raw, str) or not 0 < len(raw) <= MAX_HEX or len(raw) % 2 or not re.fullmatch('[0-9a-fA-F]+', raw):
         raise ValueError('Expected a signed transaction in hexadecimal')
     chain = json.loads(rpc('getblockchaininfo'))
@@ -86,8 +89,25 @@ def preview(raw):
     return dict(txid=row['txid'], fee_btc=row['fees']['base'], vsize=row['vsize'])
 
 
+def outputs(raw):
+    """Where the transaction pays, as Core reads it. Amounts stay the exact decimals of Core."""
+    paid = []
+    for out in json.loads(rpc('decoderawtransaction', raw), parse_float=str)['vout']:
+        script = out['scriptPubKey']
+        paid.append((str(out['value']), script.get('address') or f'no address ({script["type"]})'))
+    shown = {'outputs': [{'btc': value, 'to': to} for value, to in paid[:MAX_OUTPUTS]]}
+    rest = paid[MAX_OUTPUTS:]
+    if rest:
+        shown['more_outputs'] = {'count': len(rest), 'btc': f'{sum(Decimal(value) for value, _ in rest):.8f}'}
+    return shown
+
+
+def preview(raw):
+    return {**check(raw), **outputs(raw)}
+
+
 def submit(raw, confirmation):
-    checked = preview(raw)
+    checked = check(raw)
     if not isinstance(confirmation, str) or checked['txid'] != confirmation:
         raise ValueError('Confirm the exact transaction ID')
     try:
