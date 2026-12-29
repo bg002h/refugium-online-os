@@ -54,6 +54,9 @@ def exercise(bin_dir):
                     transport.assert_not_called()
                     check = explorer.preview(tx)
                     assert check['fee_btc'] > 0 and check['vsize'] > 0
+                    decoded = json.loads(cli('decoderawtransaction', tx))['vout']
+                    assert len(check['outputs']) == len(decoded) == 2
+                    assert {'btc': '1.00000000', 'to': address} in check['outputs']
                     with fixture.server(reply=check['txid'].encode()) as seen:
                         assert explorer.submit(tx, check['txid']) == {'accepted_txid':check['txid']}
                     assert seen['sni'] == 'blockstream.info'

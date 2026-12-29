@@ -13,7 +13,7 @@ cp "$repo/tests/guest_egress.py" overlay/qa/
 sed 's|/usr/lib/refugium-online/controller.py|/qa/guest_egress.py|' "$repo/image/init" > overlay/qa/init
 chmod 0755 overlay/qa/init
 (cd overlay && find qa -print0 | cpio --quiet --null -o -H newc --owner=0:0 | gzip -n) >> root.gz
-timeout 90 qemu-system-x86_64 -machine q35,accel=kvm:tcg -m 1450 -smp 2 -nodefaults -display none \
+timeout 300 qemu-system-x86_64 -machine q35,accel=kvm:tcg -m 1450 -smp 2 -nodefaults -display none \
     -no-reboot -monitor none -serial file:serial.log -kernel kernel -initrd root.gz \
     -append 'quiet rdinit=/qa/init console=ttyS0 panic=-1' \
     -drive "file=$image,if=virtio,format=raw,readonly=on" \

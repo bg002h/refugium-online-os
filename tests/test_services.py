@@ -136,6 +136,10 @@ class Explorer(unittest.TestCase):
         row=[{'allowed':True,'txid':txid,'vsize':120,'fees':{'base':0.0001}}]
         replies={'getblockchaininfo':json.dumps(chain),'testmempoolaccept':json.dumps(row)}
         with patch.object(explorer,'rpc',side_effect=lambda method,*args: replies[method]):
+            replies['decoderawtransaction']='{"vout":[{"value":0.00010000,"n":0,"scriptPubKey":{"type":"witness_v0_keyhash","address":"tb1qfixture"}},{"value":0.00000000,"n":1,"scriptPubKey":{"type":"nulldata"}}]}'
+            self.assertEqual(explorer.preview('0100'),{'txid':txid,'fee_btc':0.0001,'vsize':120,'outputs':[
+                {'btc':'0.00010000','to':'tb1qfixture'},{'btc':'0.00000000','to':'no address (nulldata)'}]})
+            del replies['decoderawtransaction']
             with patch.object(explorer,'request') as http:
                 with self.assertRaises(ValueError):
                     explorer.submit('0100','b'*64)
@@ -152,6 +156,15 @@ class Explorer(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'sync'):
                     explorer.submit('0100',txid)
                 http.assert_not_called()
+
+    def test_a_long_list_of_outputs_is_counted_and_summed(self):
+        row='{"value":0.10000000,"scriptPubKey":{"type":"witness_v0_keyhash","address":"tb1qfixture"}}'
+        for count in (100,101,350):
+            with patch.object(explorer,'rpc',return_value='{"vout":['+','.join([row]*count)+']}'):
+                shown=explorer.outputs('0100')
+            self.assertEqual(len(shown['outputs']),100)
+            self.assertEqual(shown.get('more_outputs'),
+                             {100:None,101:{'count':1,'btc':'0.10000000'},350:{'count':250,'btc':'25.00000000'}}[count])
 
     def test_common_height_and_different_hash(self):
         def rpc(method,*args):

@@ -12,13 +12,13 @@ import time
 
 sys.path.insert(0, '/usr/lib/refugium-online')
 import firewall
-from settings import ARCHIVE, BITCOIN, FILTER, INDEXER, LOCAL_WEB, MEMPOOL, OPERATOR, RADIO, RELAY, SATELLITE, TOR, WEB
+from settings import ARCHIVE, BITCOIN, BROWSER, FILTER, INDEXER, LOCAL_WEB, MEMPOOL, OPERATOR, RADIO, RELAY, SATELLITE, TOR, WEB
 
 SERVICES = (0, TOR, FILTER, BITCOIN, WEB, OPERATOR, ARCHIVE, SATELLITE, RELAY, RADIO)
 DESKTOP = Path('/etc/refugium-online/desktop').exists()
 PORTS = (9050, 9051, 38332, 8332, 8432)
 if DESKTOP:
-    SERVICES += (INDEXER, MEMPOOL, LOCAL_WEB)
+    SERVICES += (INDEXER, MEMPOOL, LOCAL_WEB, BROWSER)
     PORTS += (3000, 8080, 8081, 8999, 50001, 4224)
 
 
@@ -92,6 +92,8 @@ def main():
             if DESKTOP:
                 if uid in (0, OPERATOR):
                     expected.update((8080, 8081, 38332))
+                if uid == BROWSER:
+                    expected.update((8080, 8081))
                 if uid in (INDEXER, MEMPOOL):
                     expected.add(8332)
                 if uid in (0, LOCAL_WEB, MEMPOOL):
