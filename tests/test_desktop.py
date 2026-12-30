@@ -327,6 +327,14 @@ class Browser(unittest.TestCase):
         text = (ROOT/'image/app/desktop_session.py').read_text()
         self.assertLess(text.index('bus = browser.bus()'), text.index("'/usr/lib/xorg/Xorg'"))
 
+    def test_the_bus_is_the_browsers_own_at_the_address_firefox_gets(self):
+        with patch.object(browser.subprocess, 'Popen') as popen:
+            browser.bus()
+        (argv,), options = popen.call_args
+        self.assertEqual(argv[-1], '--address=' + browser.environment()['DBUS_SESSION_BUS_ADDRESS'])
+        self.assertEqual([options[key] for key in ('user', 'group', 'extra_groups', 'umask')],
+                         [browser.BROWSER, browser.BROWSER, [], 0o077])
+
     def test_the_desktop_starts_without_the_browser_bus(self):
         # The whole session start runs, with its fixed paths moved into a work folder.
         ended = subprocess.Popen(['true'])
