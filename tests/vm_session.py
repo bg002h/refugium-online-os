@@ -49,7 +49,8 @@ class Console:
         return self.receive(timeout)
 
     def ready(self):
-        deadline = time.monotonic()+90
+        # The start reads the whole desktop disk first, which is slow without KVM.
+        deadline = time.monotonic()+300
         while time.monotonic()<deadline:
             try:
                 status = self.call('status', timeout=5)

@@ -3,12 +3,14 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 from settings import BROWSER
 
 FIREFOX = '/opt/refugium-desktop/firefox/firefox'
 HOME = Path('/home/browser')
 RUNTIME = Path('/run/browser')
+BUS = f'unix:path={RUNTIME}/bus'
 LOG = Path('/run/log/browser')
 XAUTHORITY = Path('/run/refugium-xauthority-browser')
 PAGES = {'esplora': 'http://127.0.0.1:8080/', 'mempool': 'http://127.0.0.1:8081/'}
@@ -32,9 +34,23 @@ def environment():
     return {'PATH': '/usr/local/bin:/usr/bin:/bin', 'HOME': str(HOME), 'USER': 'ro-browser',
             'LOGNAME': 'ro-browser', 'LANG': 'C.UTF-8', 'DISPLAY': ':0', 'XAUTHORITY': str(XAUTHORITY),
             'XDG_RUNTIME_DIR': str(RUNTIME), 'XDG_SESSION_TYPE': 'x11', 'XDG_CURRENT_DESKTOP': 'Openbox',
-            'DBUS_SESSION_BUS_ADDRESS': 'disabled:', 'LIBGL_ALWAYS_SOFTWARE': '1', 'GDK_BACKEND': 'x11',
+            'DBUS_SESSION_BUS_ADDRESS': BUS, 'LIBGL_ALWAYS_SOFTWARE': '1', 'GDK_BACKEND': 'x11',
             'GDK_PIXBUF_MODULE_FILE': str(RUNTIME/'pixbuf-loaders'), 'NO_AT_BRIDGE': '1',
             'GSETTINGS_BACKEND': 'memory'}
+
+
+def bus():
+    """Firefox gives the address of a second click to its open window over this private bus."""
+    try:
+        return subprocess.Popen(['/usr/bin/dbus-daemon', '--session', '--nofork', '--nopidfile', f'--address={BUS}'],
+                                user=BROWSER, group=BROWSER, extra_groups=[], cwd=HOME, umask=0o077,
+                                env={'PATH': '/usr/bin:/bin', 'HOME': str(HOME), 'XDG_RUNTIME_DIR': str(RUNTIME)},
+                                stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as error:
+        # The desktop and the first explorer window do not need the bus.
+        print(f'The browser bus did not start, so a second explorer window will not open: {error}',
+              file=sys.stderr, flush=True)
+        return None
 
 
 def start(page):

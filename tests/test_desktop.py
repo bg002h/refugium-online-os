@@ -20,10 +20,12 @@ import browser
 import console
 import controller
 import dashboard
+import desktop_session
 import explorer
 import firewall
 import settings
 import tips
+import vm_session
 
 NOW = 1_800_000_000
 HOUR = 3600
@@ -70,6 +72,21 @@ class DesktopDisk(unittest.TestCase):
             found = self.find(device)
             self.assertEqual((found.returncode, found.stdout, found.stderr), (0, device+'\n', CHECKING))
             self.assertFalse((self.dir/'notes').exists())
+
+    def test_the_serial_test_waits_for_the_disk_check(self):
+        # Without KVM the first reply comes only after the whole desktop disk has been read.
+        console_, clock = vm_session.Console.__new__(vm_session.Console), [0]
+        console_.recent = []
+
+        def call(command, timeout=20):
+            clock[0] += timeout
+            if clock[0] < 280:
+                raise TimeoutError
+            return {'mode': 'tor', 'node': {}}
+
+        console_.call = call
+        with patch.object(vm_session.time, 'monotonic', lambda: clock[0]):
+            self.assertEqual(console_.ready()['mode'], 'tor')
 
     def test_another_disk_with_the_label_is_passed_over(self):
         other = self.disk('other', b'x' * len(self.right))
@@ -303,6 +320,45 @@ class Browser(unittest.TestCase):
             for path, mode in ((work/'home', 0o700), (work/'run', 0o700), (work/'own', 0o400)):
                 self.assertEqual((path.stat().st_uid, path.stat().st_mode & 0o777), (settings.BROWSER, mode))
             self.assertEqual((work/'own').read_bytes(), b'cookie')
+
+    def test_a_second_click_can_reach_the_open_window(self):
+        # Firefox passes the address of a second click over the session bus.
+        self.assertEqual(browser.environment()['DBUS_SESSION_BUS_ADDRESS'], browser.BUS)
+        text = (ROOT/'image/app/desktop_session.py').read_text()
+        self.assertLess(text.index('bus = browser.bus()'), text.index("'/usr/lib/xorg/Xorg'"))
+
+    def test_the_desktop_starts_without_the_browser_bus(self):
+        # The whole session start runs, with its fixed paths moved into a work folder.
+        ended = subprocess.Popen(['true'])
+        ended.wait()
+        for case in ('the bus runs', 'the bus ends early', 'the bus does not start'):
+            with self.subTest(case), tempfile.TemporaryDirectory() as work:
+                for folder in ('run', 'var/lib', 'tmp'):
+                    (Path(work)/folder).mkdir(parents=True)
+                running, server, ran = unittest.mock.MagicMock(), unittest.mock.MagicMock(), []
+                server.poll.return_value = None
+
+                def popen(argv, **options):
+                    if argv[0] != '/usr/bin/dbus-daemon':
+                        return server
+                    if case == 'the bus does not start':
+                        raise FileNotFoundError(2, 'No such file or directory', argv[0])
+                    return running if case == 'the bus runs' else ended
+
+                with patch.object(desktop_session, 'Path', lambda path: Path(work + str(path))), \
+                        patch.object(desktop_session.subprocess, 'Popen', popen), \
+                        patch.object(desktop_session.subprocess, 'run', lambda argv, **o: ran.append(argv[0])), \
+                        patch.object(desktop_session.os, 'chown'), patch.object(desktop_session.time, 'sleep'), \
+                        patch.object(desktop_session.grp, 'getgrnam'), patch.object(browser, 'prepare'), \
+                        contextlib.redirect_stderr(io.StringIO()) as said:
+                    desktop_session.main()
+                self.assertIn('/usr/bin/dbus-run-session', ran)
+                server.wait.assert_called_once_with()
+                self.assertEqual(running.method_calls,
+                                 [unittest.mock.call.terminate(), unittest.mock.call.wait()]
+                                 if case == 'the bus runs' else [])
+                self.assertEqual('The browser bus did not start' in said.getvalue(),
+                                 case == 'the bus does not start')
 
     def test_the_launchers_ask_the_supervisor(self):
         text = (ROOT/'image/desktop/session/open').read_text()

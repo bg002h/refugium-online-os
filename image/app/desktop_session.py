@@ -72,6 +72,7 @@ def main():
     cache.chmod(0o644)
     env['GDK_PIXBUF_MODULE_FILE'] = str(cache)
     browser.prepare(auth, cache)
+    bus = browser.bus()
     # The test extension is the simplest way to type into another program's window. Leave it out.
     x = subprocess.Popen(['/usr/lib/xorg/Xorg',':0','vt1','-noreset','-tst','-nolisten','tcp','-auth',str(auth),
                           '-config',str(conf),'-logfile','/run/log/Xorg'])
@@ -87,6 +88,9 @@ def main():
     finally:
         x.terminate()
         x.wait()
+        if bus:
+            bus.terminate()
+            bus.wait()
 
 
 if __name__=='__main__':
