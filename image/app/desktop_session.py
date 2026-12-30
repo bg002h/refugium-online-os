@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import time
 
+import browser
 from settings import APP, BITCOIN, OPERATOR
 from desktop_services import APPS, SESSION
 
@@ -42,7 +43,8 @@ def main():
     credentials = home/'.bitcoin/signet/.cookie'
     if not credentials.is_symlink():
         credentials.symlink_to('/run/bitcoin/.cookie')
-    if not (home/'pubkeys').exists():
+    # Only a test build carries public keys.
+    if (APPS/'pubkeys').exists() and not (home/'pubkeys').exists():
         shutil.copyfile(APPS/'pubkeys',home/'pubkeys')
         os.chown(home/'pubkeys',OPERATOR,OPERATOR)
     auth = Path('/run/refugium-xauthority')
@@ -69,7 +71,10 @@ def main():
         subprocess.run(['/usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders'], stdout=output, check=True)
     cache.chmod(0o644)
     env['GDK_PIXBUF_MODULE_FILE'] = str(cache)
-    x = subprocess.Popen(['/usr/lib/xorg/Xorg',':0','vt1','-noreset','-nolisten','tcp','-auth',str(auth),
+    browser.prepare(auth, cache)
+    bus = browser.bus()
+    # The test extension is the simplest way to type into another program's window. Leave it out.
+    x = subprocess.Popen(['/usr/lib/xorg/Xorg',':0','vt1','-noreset','-tst','-nolisten','tcp','-auth',str(auth),
                           '-config',str(conf),'-logfile','/run/log/Xorg'])
     try:
         for _ in range(120):
@@ -83,6 +88,9 @@ def main():
     finally:
         x.terminate()
         x.wait()
+        if bus:
+            bus.terminate()
+            bus.wait()
 
 
 if __name__=='__main__':

@@ -49,7 +49,7 @@ install -m0755 "$repo/image/init" "$r/init"
 install -m0644 "$repo"/image/app/*.py "$r/usr/lib/refugium-online/"
 install -m0644 "$repo"/image/{torrc,bitcoin.conf,peers,mainnet.conf,satellite.conf,mainnet-peers} "$r/etc/refugium-online/"
 cat "$r"/usr/share/ca-certificates/mozilla/*.crt > "$r/etc/ssl/certs/ca-certificates.crt"
-for entry in tor:910 peers:911 bitcoin:912 explorer:913 operator:914 archive:915 satellite:916 relay:917 radio:918 electrs:919 mempool:920 local-web:921; do
+for entry in tor:910 peers:911 bitcoin:912 explorer:913 operator:914 archive:915 satellite:916 relay:917 radio:918 electrs:919 mempool:920 local-web:921 browser:923; do
     name=ro-${entry%:*}; id=${entry#*:}
     echo "$name:x:$id:$id:Refugium service:/:/usr/sbin/nologin" >> "$r/etc/passwd"
     echo "$name:x:$id:" >> "$r/etc/group"
@@ -64,7 +64,10 @@ if [[ -n $desktop_fs ]]; then
     echo 'plocate:x:922:ro-operator' >> "$r/etc/group"
     mkdir -p "$r/usr/lib/refugium-online/desktop"
     cp -a "$repo/image/desktop/session/." "$r/usr/lib/refugium-online/desktop/"
-    touch "$r/etc/refugium-online/desktop"
+    install -m0755 "$repo/image/desktop-disk" "$r/usr/lib/refugium-online/desktop-disk"
+    # The start compares the desktop disk with this before it uses it.
+    digest=$(sha256sum < "$desktop_fs")
+    echo "${digest%% *} $(stat -Lc %s "$desktop_fs")" > "$r/etc/refugium-online/desktop"
 fi
 esp="$work/esp"
 mkdir -p "$esp"/{EFI/BOOT,loader/entries,refugium}

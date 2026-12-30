@@ -4,6 +4,8 @@ import shutil
 import sys
 from datetime import datetime, timezone
 
+import tips
+
 
 def quantity(value):
     return f'{value:,}' if isinstance(value, int) else '--'
@@ -23,7 +25,9 @@ def status_rows(state):
     chunks = sat.get('partial_blocks') or {}
     total = group.get('rcvd_bytes')
     disks = state.get('disk_free_bytes', {})
-    clock = datetime.now(timezone.utc).strftime('%H:%M:%S UTC')
+    now = datetime.now(timezone.utc)
+    clock = now.strftime('%H:%M:%S UTC')
+    seen = []
     rows = [('1;36', 'Refugium Online OS'), ('1;37', 'Node status'), ('37', 'Updated ' + clock), ('', '')]
 
     if 'error' in state:
@@ -45,10 +49,20 @@ def status_rows(state):
             ('Signet test node', state.get('node', {}), state.get('peers')),
         ]:
             if 'blocks' in node:
-                text = f'{name:<22}{quantity(node["blocks"]):>10}{quantity(peers):>8}    {utc_tip(node.get("time"))}'
+                text = f'{name:<22}{quantity(node["blocks"]):>10}{quantity(peers):>8}    '
+                if node['blocks'] == 0:
+                    rows.append(('37', text + 'no blocks yet'))
+                    continue
+                text += utc_tip(node.get('time'))
+                mark = tips.label(node.get('time'), now.timestamp())
+                seen.append(node.get('time'))
+                if mark:
+                    rows.append(('1;33', f'{text}  {mark}'))
+                    continue
             else:
                 text = f'{name:<22}  {node.get("issue", "Unavailable")}'
             rows.append(('37', text))
+        rows.extend(('1;33', note) for note in tips.notes(seen, now.timestamp()))
 
         if 'index_height' in state:
             index = state['index_height']
@@ -86,6 +100,7 @@ def status_rows(state):
         for label, name in [('Mainnet', 'mainnet'), ('Signet', 'signet')]:
             free = disks.get(name)
             rows.append(('37', f'{label:<12}' + (f'{free / 2**30:,.2f} GiB' if free is not None else 'Unavailable')))
+        rows.extend(('1;33', note) for note in state.get('disk_notes', []))
         if state.get('issue'):
             rows.append(('1;33', str(state['issue'])))
         for issue in main.get('issues', {}).values():
@@ -98,7 +113,8 @@ def draw(state):
     width = min(77, columns - 2)
     left = ' ' * max(0, (columns - width) // 2)
     rows = status_rows(state)
-    rows += [('', ''), ('1;37', 'Enter   Open command console')]
+    rows += [('', ''), ('37', 'Home-folder files vanish at power-off. Text can leave only with --clipboard.'),
+             ('1;37', 'Enter   Open command console')]
     top = max(0, min(4, (height - len(rows)) // 2))
     lines = ['\x1b[2K'] * top
     for color, label in rows:

@@ -14,3 +14,5 @@ ARCHIVE_SOCKET = Path('/run/main-peer/socks')
 ARCHIVE_PEERS = Path('/etc/refugium-online/mainnet-peers')
 
 INDEXER, MEMPOOL, LOCAL_WEB = range(919, 922)
+# Group 922 is plocate.
+BROWSER = 923

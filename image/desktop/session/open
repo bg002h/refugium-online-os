@@ -5,7 +5,7 @@ case "$1" in
     status)
         exec xterm -name refugium-status -title 'Refugium | Node status' \
             -xrm "XTerm*iconHint: $apps/icons/status.xpm" -fa 'DejaVu Sans Mono' -fs 12 \
-            -bg '#101923' -fg '#e6ebef' -geometry 82x26+28+22 \
+            -bg '#101923' -fg '#e6ebef' -geometry 82x30+28+22 \
             -e /usr/bin/python3 -B /usr/lib/refugium-online/console.py --screen
         ;;
     terminal)
@@ -16,10 +16,10 @@ case "$1" in
             -xrm 'XTerm*VT100.Translations: #override \n Ctrl Shift <Key>C: copy-selection(CLIPBOARD) \n Ctrl Shift <Key>V: insert-selection(CLIPBOARD)' \
             -bg '#101923' -fg '#e6ebef' -geometry 90x28 -e "$SHELL" -i
         ;;
-    esplora) exec "$apps/firefox/firefox" --new-window http://127.0.0.1:8080/ ;;
-    mempool) exec "$apps/firefox/firefox" --new-window http://127.0.0.1:8081/ ;;
+    # The supervisor starts the browser as its own user.
+    esplora|mempool) exec /usr/bin/python3 -B /usr/lib/refugium-online/console.py --browse "$1" ;;
     # QEMU scales the entire guest. Let the wallet lay out in guest pixels.
     wallet) export WINIT_X11_SCALE_FACTOR=1 SLINT_SCALE_FACTOR=1; exec "$apps/bin/mr-gui" ;;
-    pubkeys) exec mousepad "$HOME/pubkeys" ;;
+    pubkeys) [ -f "$apps/pubkeys" ] || exit 2; exec mousepad "$HOME/pubkeys" ;;
     *) exit 2 ;;
 esac
