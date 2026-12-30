@@ -89,10 +89,16 @@ def check(raw):
     return dict(txid=row['txid'], fee_btc=row['fees']['base'], vsize=row['vsize'])
 
 
-def outputs(raw):
+def outputs(raw, txid):
     """Where the transaction pays, as Core reads it. Amounts stay the exact decimals of Core."""
+    # One hex can parse in two ways. `true` (witness form) is how testmempoolaccept reads it;
+    # without it Core guesses, and may list the payments of something else.
+    decoded = json.loads(rpc('decoderawtransaction', raw, 'true'), parse_float=str)
+    if decoded['txid'] != txid:
+        raise ValueError('The local node read this transaction in two different ways, so its payments '
+                         'cannot be listed. Nothing was sent.')
     paid = []
-    for out in json.loads(rpc('decoderawtransaction', raw), parse_float=str)['vout']:
+    for out in decoded['vout']:
         script = out['scriptPubKey']
         paid.append((str(out['value']), script.get('address') or f'no address ({script["type"]})'))
     shown = {'outputs': [{'btc': value, 'to': to} for value, to in paid[:MAX_OUTPUTS]]}
@@ -103,7 +109,8 @@ def outputs(raw):
 
 
 def preview(raw):
-    return {**check(raw), **outputs(raw)}
+    checked = check(raw)
+    return {**checked, **outputs(raw, checked['txid'])}
 
 
 def submit(raw, confirmation):

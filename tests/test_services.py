@@ -1,6 +1,7 @@
 """Local protocol checks. All explorer POSTs in this suite terminate at a loopback fixture."""
 import asyncio
 import contextlib
+import io
 import json
 from pathlib import Path
 import socket
@@ -16,6 +17,29 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'image/app'))
 import explorer
 import peer_filter
+
+
+# The script that the hex below pays 0.99 to.
+TWO_READINGS_SCRIPT = '0014751e76e8199196d454941c45d1b3a323f1433bd6'
+
+
+def two_readings_hex():
+    """One transaction in hex that Core reads in two ways: as it checks it, and as something else.
+    Its lengths are chosen so that the form without witness data also parses. It spends no real coin."""
+    data = bytearray(600)
+    data[179:182] = b'\x4d\x08\x01'                    # without witness: a push of 264 bytes from data[182]
+    witness = bytes([1, 1, 0])                          # one witness item
+    rest = 600 - 182 - 264 + len(witness)
+    data[446:449] = b'\x4d' + (rest - 3).to_bytes(2, 'little')
+    pay = (99_000_000).to_bytes(8, 'little') + bytes([22]) + bytes.fromhex(TWO_READINGS_SCRIPT)
+    opret = bytes(8) + b'\xfd' + (604).to_bytes(2, 'little') + b'\x6a\x4d' + (600).to_bytes(2, 'little') + bytes(data)
+
+    def body(txid):
+        return txid + bytes(4) + b'\0' + b'\xff' * 4 + b'\x02' + pay + opret + witness
+
+    length = len(body(bytes(32))) - 10
+    txid = bytes(7) + b'\xfd' + length.to_bytes(2, 'little') + b'\x4c\xff' + bytes(20)
+    return (b'\x02\0\0\0' + b'\x00\x01' + b'\x01' + body(txid) + bytes(4)).hex()
 
 
 class Sink:
@@ -136,7 +160,7 @@ class Explorer(unittest.TestCase):
         row=[{'allowed':True,'txid':txid,'vsize':120,'fees':{'base':0.0001}}]
         replies={'getblockchaininfo':json.dumps(chain),'testmempoolaccept':json.dumps(row)}
         with patch.object(explorer,'rpc',side_effect=lambda method,*args: replies[method]):
-            replies['decoderawtransaction']='{"vout":[{"value":0.00010000,"n":0,"scriptPubKey":{"type":"witness_v0_keyhash","address":"tb1qfixture"}},{"value":0.00000000,"n":1,"scriptPubKey":{"type":"nulldata"}}]}'
+            replies['decoderawtransaction']='{"txid":"'+txid+'","vout":[{"value":0.00010000,"n":0,"scriptPubKey":{"type":"witness_v0_keyhash","address":"tb1qfixture"}},{"value":0.00000000,"n":1,"scriptPubKey":{"type":"nulldata"}}]}'
             self.assertEqual(explorer.preview('0100'),{'txid':txid,'fee_btc':0.0001,'vsize':120,'outputs':[
                 {'btc':'0.00010000','to':'tb1qfixture'},{'btc':'0.00000000','to':'no address (nulldata)'}]})
             del replies['decoderawtransaction']
@@ -157,11 +181,42 @@ class Explorer(unittest.TestCase):
                     explorer.submit('0100',txid)
                 http.assert_not_called()
 
+    def readings(self, checked_txid, listed_txid):
+        """A node that reads one hex in two ways. Only `true` gives the reading that it checks."""
+        def vout(value, script):
+            return '{"txid":"%s","vout":[{"value":%s,"n":0,"scriptPubKey":%s}]}' % (listed_txid, value, script)
+        def rpc(method, *args):
+            if method == 'getblockchaininfo':
+                return json.dumps({'chain':'signet','initialblockdownload':False,'blocks':12,'headers':12})
+            if method == 'testmempoolaccept':
+                return json.dumps([{'allowed':True,'txid':checked_txid,'vsize':120,'fees':{'base':0.0001}}])
+            self.assertEqual(method, 'decoderawtransaction')
+            if args[1:] == ('true',):
+                return vout('0.99000000', '{"type":"witness_v0_keyhash","address":"tb1qfixture"}')
+            return vout('0.00000001', '{"type":"nonstandard"}')
+        return patch.object(explorer, 'rpc', side_effect=rpc)
+
+    def test_the_list_reads_the_transaction_as_the_node_checks_it(self):
+        with self.readings('a'*64, 'a'*64):
+            shown = explorer.preview(two_readings_hex())
+        self.assertEqual(shown['outputs'], [{'btc':'0.99000000', 'to':'tb1qfixture'}])
+
+    def test_a_list_of_another_transaction_is_refused(self):
+        refusal = ('The local node read this transaction in two different ways, so its payments '
+                   'cannot be listed. Nothing was sent.')
+        request = io.StringIO(json.dumps({'command':'preview', 'raw':'0100'}))
+        with self.readings('a'*64, 'b'*64), patch.object(explorer, 'request') as http, \
+                patch.object(explorer.sys, 'stdin', request), \
+                contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(explorer.main(), 1)
+        self.assertEqual(json.loads(said.getvalue()), {'error':refusal})
+        http.assert_not_called()
+
     def test_a_long_list_of_outputs_is_counted_and_summed(self):
         row='{"value":0.10000000,"scriptPubKey":{"type":"witness_v0_keyhash","address":"tb1qfixture"}}'
         for count in (100,101,350):
-            with patch.object(explorer,'rpc',return_value='{"vout":['+','.join([row]*count)+']}'):
-                shown=explorer.outputs('0100')
+            with patch.object(explorer,'rpc',return_value='{"txid":"listed","vout":['+','.join([row]*count)+']}'):
+                shown=explorer.outputs('0100','listed')
             self.assertEqual(len(shown['outputs']),100)
             self.assertEqual(shown.get('more_outputs'),
                              {100:None,101:{'count':1,'btc':'0.10000000'},350:{'count':250,'btc':'25.00000000'}}[count])
