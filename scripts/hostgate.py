@@ -107,7 +107,8 @@ def seal(state):
                 monitor.command('set_link', name='wan', up=False)
             if monitor.has_backend():
                 raise RuntimeError('Running uplink removal unconfirmed')
-    return 'Sealed. The running uplink is absent. Future boots have no adapter.'
+        return 'Sealed. The running uplink is absent. Future boots have no adapter.'
+    return f'Sealed. No machine runs from {state}. Future boots from it have no adapter.'
 
 
 def arm(state):

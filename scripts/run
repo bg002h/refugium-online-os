@@ -50,8 +50,8 @@ def main():
     parser.add_argument('--clipboard', action='store_true', help='share text both ways with the host desktop for this GUI session')
     parser.add_argument('--serial-socket', type=Path, help='bind a local Unix socket for console automation')
     parser.add_argument('--capture', type=Path, help='save adapter frames to a new local pcap')
-    parser.add_argument('--mainnet-size-gib', type=int, default=1536,
-                        help='logical size of a new sparse mainnet disk (default 1536 GiB)')
+    parser.add_argument('--mainnet-size-gib', type=int, default=4096,
+                        help='logical size of a new sparse mainnet disk (default 4096 GiB)')
     code, template = firmware()
     parser.add_argument('--firmware-code', type=Path, default=code)
     parser.add_argument('--firmware-vars', type=Path, default=template)

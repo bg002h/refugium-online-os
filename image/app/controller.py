@@ -105,12 +105,20 @@ class Appliance:
                 self.tor_data = '/mainnet/tor'
             self.issue = 'One RO_SIGNET data disk is required'
             return
-        run('mount', '-t', 'ext4', '-o', 'nodev,nosuid,noexec,noatime', devices[0], '/data')
-        self.mount = True
-        os.chown('/data', 0, 0)
-        os.chmod('/data', 0o755)
-        directory('/data/tor', TOR, TOR, 0o700)
-        self.tor_data = '/data/tor'
+        try:
+            run('mount', '-t', 'ext4', '-o', 'nodev,nosuid,noexec,noatime', devices[0], '/data')
+            self.mount = True
+            os.chown('/data', 0, 0)
+            os.chmod('/data', 0o755)
+            directory('/data/tor', TOR, TOR, 0o700)
+            self.tor_data = '/data/tor'
+        except (OSError, ValueError, subprocess.SubprocessError):
+            # A damaged test disk must not take the mainnet nodes and the console with it.
+            self.issue = 'The signet data disk cannot be used. Power off and check it.'
+            if self.mainnet.mounted:
+                directory('/mainnet/tor', TOR, TOR, 0o700)
+                self.tor_data = '/mainnet/tor'
+            return
         try:
             self.initialize_chain()
         except (OSError, ValueError, subprocess.SubprocessError) as error:
