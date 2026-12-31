@@ -93,9 +93,9 @@ def status_rows(state):
         relay = main.get('relay', {})
         if relay.get('state'):
             relay_state = relay['state']
-            if relay.get('required_height') is not None:
-                relay_state += f' (needs height {relay["required_height"]:,})'
             rows.append(('37', 'Archive relay   ' + relay_state))
+            if relay.get('required_height') is not None:
+                rows.append(('37', f'                Needs height {relay["required_height"]:,}'))
         rows.extend([('', ''), ('1;36', 'Free disk space')])
         for label, name in [('Mainnet', 'mainnet'), ('Signet', 'signet')]:
             free = disks.get(name)

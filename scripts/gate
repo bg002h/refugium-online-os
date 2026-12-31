@@ -13,7 +13,9 @@ parser.add_argument('state', type=Path)
 opts = parser.parse_args()
 os.umask(0o077)
 state = opts.state.resolve()
-state.mkdir(parents=True,exist_ok=True,mode=0o700)
+if not (state/'vars.fd').is_file():
+    sys.exit(f'No instance in {state}. Nothing was changed, and a running machine keeps its network. '
+             'Give the state directory that scripts/run was started with.')
 try:
     with exclusive(state/'gate.lock'):
         print(seal(state) if opts.action == 'seal' else arm(state))
