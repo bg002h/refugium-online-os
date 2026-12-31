@@ -8,7 +8,7 @@ import ssl
 import subprocess
 import sys
 
-from settings import CLI, EXPLORER_HOST, SITE_SOCKET
+from settings import BROADCAST_UNKNOWN, CLI, EXPLORER_HOST, SITE_SOCKET
 
 HOST = EXPLORER_HOST
 BASE = '/signet/api'
@@ -122,7 +122,7 @@ def submit(raw, confirmation):
         if receipt != confirmation:
             raise ValueError('Unexpected transaction receipt')
     except (OSError, ValueError, http.client.HTTPException) as error:
-        raise ValueError('Broadcast outcome unknown. Check the transaction ID before retrying.') from error
+        raise ValueError(BROADCAST_UNKNOWN) from error
     return {'accepted_txid': receipt}
 
 

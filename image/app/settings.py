@@ -16,3 +16,9 @@ ARCHIVE_PEERS = Path('/etc/refugium-online/mainnet-peers')
 INDEXER, MEMPOOL, LOCAL_WEB = range(919, 922)
 # Group 922 is plocate.
 BROWSER = 923
+
+BROADCAST_UNKNOWN = (
+    'Broadcast outcome unknown. The transaction may have been sent. '
+    'Before retrying, use another computer to open https://blockstream.info/signet/tx/ '
+    'followed by the full transaction ID shown before sending.'
+)

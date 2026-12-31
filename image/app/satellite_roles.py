@@ -20,6 +20,16 @@ ROLES = {'archive':(ARCHIVE,'/usr/local/bin/bitcoind','mainnet.conf',8332),
          'satellite':(SATELLITE,'/usr/local/libexec/bitcoin-satellite','satellite.conf',8432)}
 
 
+def detach_for_poweroff(volume):
+    # The nodes have exited. A terminal can still hold a directory on this
+    # disk. Flush first, then let shutdown proceed even if it is busy.
+    os.sync()
+    try:
+        subprocess.run(['umount',volume],check=False)
+    except OSError:
+        pass
+
+
 def cli(name, method, *switches):
     port = ROLES[name][3]
     return ['/usr/local/bin/bitcoin-cli','-datadir=/run/bitcoin-client','-rpcconnect=127.0.0.1',
@@ -162,5 +172,4 @@ class Mainnet:
                 p.terminate()
         await asyncio.gather(*(asyncio.to_thread(p.wait) for p in self.procs.values()))
         if self.mounted:
-            os.sync()
-            subprocess.run(['umount',VOLUME],check=True)
+            detach_for_poweroff(VOLUME)

@@ -14,9 +14,9 @@ import time
 
 import browser
 from desktop_services import Explorers, indexed_tip
-from satellite_roles import Mainnet
+from satellite_roles import Mainnet, detach_for_poweroff
 import firewall
-from settings import APP, ARCHIVE, BITCOIN, CLI, CONTROL, FILTER, OPERATOR, PEERS, TOR, WEB
+from settings import BROADCAST_UNKNOWN, APP, ARCHIVE, BITCOIN, CLI, CONTROL, FILTER, OPERATOR, PEERS, TOR, WEB
 
 
 # image/desktop-disk writes a line here for each disk that it passed over.
@@ -271,9 +271,16 @@ class Appliance:
                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.workers.add(proc)
         try:
-            data,_ = await asyncio.to_thread(proc.communicate, json.dumps(msg).encode(), 140)
+            try:
+                data,_ = await asyncio.to_thread(proc.communicate, json.dumps(msg).encode(), 140)
+            except subprocess.TimeoutExpired as error:
+                if msg['command'] == 'broadcast':
+                    raise ValueError(BROADCAST_UNKNOWN) from error
+                raise
             if not data:
-                raise ValueError('Operation interrupted; check the transaction ID before retrying a broadcast')
+                if msg['command'] == 'broadcast':
+                    raise ValueError(BROADCAST_UNKNOWN)
+                raise ValueError('Operation interrupted')
             return json.loads(data)
         finally:
             kill_group(proc)
@@ -337,8 +344,16 @@ class Appliance:
         while not self.stopping:
             await asyncio.sleep(.5)
             if self.explorers:
-                self.explorers.poll()
-                self.browsers = browser.tidy(self.browsers)
+                # Retry desktop upkeep on the next tick, independently of
+                # the network checks below and of each other.
+                try:
+                    self.explorers.poll()
+                except OSError:
+                    pass
+                try:
+                    self.browsers = browser.tidy(self.browsers)
+                except OSError:
+                    pass
             if self.mode == 'tor':
                 carrier = Path('/sys/class/net', self.interface, 'carrier').read_text().strip()
                 if carrier != '1' or not self.has_core() or any(p.poll() is not None for p in (self.tor,self.broker)):
@@ -351,9 +366,10 @@ class Appliance:
             self.node.terminate()
             await asyncio.to_thread(self.node.wait)
         await self.mainnet.stop()
-        os.sync()
         if self.mount:
-            run('umount','/data')
+            detach_for_poweroff('/data')
+        else:
+            os.sync()
         ctypes.CDLL(None).reboot(0x4321FEDC)
 
 

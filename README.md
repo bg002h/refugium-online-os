@@ -54,7 +54,7 @@ A test build can carry public keys: see [Build](#build). Its dock then also has 
 | `status` | Shows Tor state, each node’s chain height and peers, satellite input activity and block transfer status. |
 | `connect` | Allows the fixed Bitcoin and Blockstream paths through Tor. Bootstrap and initial sync take time. |
 | `compare` | Reads Blockstream’s signet tip and compares hashes at the lower of the local and explorer heights. A partial sync can agree at that earlier height. |
-| `broadcast` | Accepts signed transaction hex in short lines, terminated by a line containing a period. The synced local node checks it and shows each address and amount that it pays, the fee, the virtual size and the transaction ID. To submit, enter `send` and the full displayed ID. An ambiguous receipt calls for checking that ID before trying again. |
+| `broadcast` | Accepts signed transaction hex in short lines, terminated by a line containing a period. The synced local node checks it and shows each address and amount that it pays, the fee, the virtual size and the transaction ID. To submit, enter `send` and the full displayed ID. If the result is unclear, the transaction may have been sent. Before retrying, on another computer open `https://blockstream.info/signet/tx/` followed by the full transaction ID. This shares the ID with the explorer. |
 | `lock` | Closes Ethernet and IP egress, brings the uplink down and stops Tor and active explorer requests. Local node queries continue. |
 | `poweroff` | Cuts the network and stops all three nodes cleanly. |
 
